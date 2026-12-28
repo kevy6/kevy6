@@ -12,16 +12,13 @@
   <img src="https://skillicons.dev/icons?i=js,ts,nodejs,py,react,docker,mongodb,redis,linux,git,discord&theme=dark" alt="Tech Stack" />
 </p>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/kevy6/kevy6/output/github-snake-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/kevy6/kevy6/output/github-snake.svg" />
-    <img src="https://raw.githubusercontent.com/kevy6/kevy6/output/github-snake.svg" alt="Contribution snake" width="100%" />
-  </picture>
-</p>
+---
+
+<h3 align="center">GitHub Activity</h3>
 
 <p align="center">
-  <img src="https://github-readme-streak-stats.herokuapp.com/?user=kevy6&theme=tokyonight&hide_border=true&border_radius=5" alt="Streak" />
+  <img width="49%" src="https://github-readme-streak-stats.herokuapp.com/?user=kevy6&theme=tokyonight&hide_border=true&border_radius=5" alt="Streak" />
+  <img width="49%" src="https://github-profile-summary-cards.vercel.app/api/cards/productive-time?username=kevy6&theme=tokyonight&utcOffset=2" alt="Commits by time of day" />
 </p>
 
 <p align="center">
@@ -31,9 +28,11 @@
 
 ---
 
+<h3 align="center">Discord</h3>
+
 <p align="center">
   <a href="https://discord.com/users/725466717718970438">
-    <img src="https://lanyard.kyrie25.dev/api/725466717718970438" alt="Discord" />
+    <img width="60%" src="https://lanyard.kyrie25.dev/api/725466717718970438?hideBadges=true" alt="Discord" />
   </a>
 </p>
 
