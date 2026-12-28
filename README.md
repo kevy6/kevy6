@@ -32,6 +32,12 @@
 ---
 
 <p align="center">
+  <a href="https://discord.com/users/725466717718970438">
+    <img src="https://lanyard.kyrie25.dev/api/725466717718970438" alt="Discord" />
+  </a>
+</p>
+
+<p align="center">
   <b>Discord</b> <code>kev6</code> &nbsp;|&nbsp; <b>GitHub</b> <a href="https://github.com/kevy6">@kevy6</a>
 </p>
 
