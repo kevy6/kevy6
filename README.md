@@ -32,7 +32,7 @@
 
 <p align="center">
   <a href="https://discord.com/users/725466717718970438">
-    <img width="60%" src="https://lanyard.kyrie25.dev/api/725466717718970438?hideBadges=true" alt="Discord" />
+    <img width="60%" src="https://lanyard.kyrie25.dev/api/725466717718970438?hideBadges=true&v=2" alt="Discord" />
   </a>
 </p>
 
