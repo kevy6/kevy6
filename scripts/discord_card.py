@@ -77,6 +77,7 @@ def load_data() -> dict:
     live = json.loads(fetch(LANYARD))["data"]
     prof = json.loads(fetch(PROFILE))
     user = live["discord_user"]
+    puser = prof.get("user") or {}
     detail = prof.get("user_profile") or {}
 
     status = live.get("discord_status") or "offline"
@@ -96,6 +97,22 @@ def load_data() -> dict:
         except Exception:
             icon = b""
 
+    deco = b""
+    asset = (user.get("avatar_decoration_data") or {}).get("asset")
+    if asset:
+        try:
+            deco = fetch("https://cdn.discordapp.com/avatar-decoration-presets/%s.png?size=160" % asset)
+        except Exception:
+            deco = b""
+
+    plate = b""
+    np_asset = ((puser.get("collectibles") or {}).get("nameplate") or {}).get("asset")
+    if np_asset:
+        try:
+            plate = fetch("https://cdn.discordapp.com/assets/collectibles/%sstatic.png" % np_asset)
+        except Exception:
+            plate = b""
+
     return {
         "name": user.get("global_name") or user["username"],
         "handle": "@" + user["username"],
@@ -106,6 +123,8 @@ def load_data() -> dict:
         "since": created.strftime("%b %Y"),
         "avatar": fetch(avatar_url),
         "icon": icon,
+        "deco": deco,
+        "plate": plate,
     }
 
 
@@ -174,6 +193,13 @@ def png_b64(data: bytes, size: int, pixelate: bool = False) -> str:
     return base64.b64encode(buf.getvalue()).decode()
 
 
+def png_b64_box(data: bytes, w: int, h: int) -> str:
+    img = Image.open(io.BytesIO(data)).convert("RGBA").resize((w, h), Image.LANCZOS)
+    buf = io.BytesIO()
+    img.save(buf, "PNG", optimize=True)
+    return base64.b64encode(buf.getvalue()).decode()
+
+
 def render(d: dict) -> str:
     o = []
     add = o.append
@@ -186,8 +212,16 @@ def render(d: dict) -> str:
     add('<rect x="20" y="20" width="56" height="56" fill="%s"/>' % INK)
     add('<image x="23" y="23" width="50" height="50" href="data:image/png;base64,%s"/>'
         % png_b64(d["avatar"], 50, pixelate=True))
+    if d.get("deco"):
+        add('<image x="8" y="8" width="80" height="80" href="data:image/png;base64,%s"/>'
+            % png_b64(d["deco"], 80))
 
     rows, w, h = ink(d["name"], BOLD, 24)
+    if d.get("plate"):
+        add('<image x="86" y="12" width="%d" height="31" href="data:image/png;base64,%s"/>'
+            % (w + 24, png_b64_box(d["plate"], w + 24, 31)))
+        add('<rect x="86" y="12" width="%d" height="31" fill="none" stroke="%s" stroke-width="2"/>'
+            % (w + 24, INK))
     add('<path fill="%s" d="%s"/>' % (INK, path(rows, w, h, 92, 18)))
     rows, w, h = ink(d["handle"], REG, 13)
     add('<path fill="%s" d="%s"/>' % (QUIET, path(rows, w, h, 93, 47)))
