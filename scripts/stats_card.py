@@ -49,23 +49,23 @@ def load_data() -> dict:
     user = fetch(USER)
 
     stars = 0
-    langs = {}
+    by_lang = {}
+    owned = 0
     for repo in repos:
         stars += repo.get("stargazers_count", 0)
         if repo.get("fork"):
             continue
-        try:
-            for name, size in fetch(repo["languages_url"]).items():
-                langs[name] = langs.get(name, 0) + size
-        except Exception:
-            continue
+        owned += 1
+        name = repo.get("language")
+        if name:
+            by_lang[name] = by_lang.get(name, 0) + 1
 
-    total = sum(langs.values()) or 1
-    top = sorted(langs.items(), key=lambda kv: -kv[1])[:4]
+    top = sorted(by_lang.items(), key=lambda kv: (-kv[1], kv[0]))[:4]
 
     return {
-        "top": [(n, 100.0 * s / total) for n, s in top],
+        "top": top,
         "stars": stars,
+        "owned": owned,
         "repos": user["public_repos"],
         "followers": user["followers"],
     }
@@ -82,18 +82,21 @@ def render(d: dict) -> str:
 
     rows, w, h = ink("Languages", BOLD, 24)
     add('<path fill="%s" d="%s"/>' % (INK, path(rows, w, h, 20, 16)))
-    rows, w, h = ink("by bytes across his public repos", REG, 13)
+    rows, w, h = ink("the main language of each of his repos", REG, 13)
     add('<path fill="%s" d="%s"/>' % (QUIET, path(rows, w, h, 21, 44)))
 
     x0, y0 = 20, 72
-    for i, (name, pct) in enumerate(d["top"]):
+    top_n = max([n for _, n in d["top"]] or [1])
+    for i, (name, count) in enumerate(d["top"]):
         y = y0 + i * 20
         rows, lw, lh = ink(name, BOLD, 13)
         add('<path fill="%s" d="%s"/>' % (INK, path(rows, lw, lh, x0, y)))
-        bw = int(round(170 * pct / 100.0))
+        bw = int(round(170.0 * count / top_n))
         add('<rect x="120" y="%d" width="170" height="10" fill="%s"/>' % (y, VIOLET_BG))
-        add('<rect x="120" y="%d" width="%d" height="10" fill="%s"/>' % (y, max(2, bw), RAMP[i % len(RAMP)]))
-        rows, pw, ph = ink("%.0f%%" % pct, REG, 13)
+        add('<rect x="120" y="%d" width="%d" height="10" fill="%s">'
+            '<animate attributeName="width" from="0" to="%d" dur="0.9s" begin="0.1s" fill="freeze"/>'
+            '</rect>' % (y, bw, RAMP[i % len(RAMP)], bw))
+        rows, pw, ph = ink("%d repo%s" % (count, "" if count == 1 else "s"), REG, 13)
         add('<path fill="%s" d="%s"/>' % (QUIET, path(rows, pw, ph, 302, y)))
 
     chips = [("%d stars" % d["stars"], None), ("%d repos" % d["repos"], None),
@@ -108,10 +111,8 @@ def render(d: dict) -> str:
         add('<rect x="%d" y="30" width="7" height="7" fill="%s"/>' % (cx + 11, VIOLET_LINE))
         add('<path fill="%s" d="%s"/>' % (PAPER, path(rows, cw, ch, cx + 26, 27)))
 
-    if d["top"]:
-        top = d["top"][0]
-        rows, tw, th = ink("most bytes: %s, %.0f%%" % (top[0], top[1]), REG, 13)
-        add('<path fill="%s" d="%s"/>' % (QUIET, path(rows, tw, th, CARD_W - 20 - tw, CARD_H - 16 - th)))
+    rows, tw, th = ink("across %d public repos" % d["owned"], REG, 13)
+    add('<path fill="%s" d="%s"/>' % (QUIET, path(rows, tw, th, CARD_W - 20 - tw, CARD_H - 16 - th)))
 
     title = "Kevy on GitHub: %d stars, %d repos" % (d["stars"], d["repos"])
     return (

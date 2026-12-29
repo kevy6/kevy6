@@ -217,11 +217,6 @@ def render(d: dict) -> str:
             % png_b64(d["deco"], 80))
 
     rows, w, h = ink(d["name"], BOLD, 24)
-    if d.get("plate"):
-        add('<image x="86" y="12" width="%d" height="31" href="data:image/png;base64,%s"/>'
-            % (w + 24, png_b64_box(d["plate"], w + 24, 31)))
-        add('<rect x="86" y="12" width="%d" height="31" fill="none" stroke="%s" stroke-width="2"/>'
-            % (w + 24, INK))
     add('<path fill="%s" d="%s"/>' % (INK, path(rows, w, h, 92, 18)))
     rows, w, h = ink(d["handle"], REG, 13)
     add('<path fill="%s" d="%s"/>' % (QUIET, path(rows, w, h, 93, 47)))
@@ -230,8 +225,15 @@ def render(d: dict) -> str:
     rows, lw, lh = ink(label, BOLD, 13)
     bw, bh = 11 + 7 + 8 + lw + 11, 26
     bx, by = CARD_W - 20 - bw, 20
+    if d.get("plate"):
+        add('<image x="%d" y="%d" width="%d" height="%d" href="data:image/png;base64,%s"/>'
+            % (bx - 20, 13, bw + 32, 40, png_b64_box(d["plate"], bw + 32, 40)))
+        add('<rect x="%d" y="13" width="%d" height="40" fill="none" stroke="%s" stroke-width="2"/>'
+            % (bx - 20, bw + 32, INK))
     add('<rect x="%d" y="%d" width="%d" height="%d" fill="%s"/>' % (bx, by, bw, bh, INK))
-    add('<rect x="%d" y="%d" width="7" height="7" fill="%s"/>' % (bx + 11, by + 10, dot))
+    add('<rect x="%d" y="%d" width="7" height="7" fill="%s">'
+        '<animate attributeName="opacity" values="1;0.2;1" dur="2.6s" repeatCount="indefinite"/>'
+        '</rect>' % (bx + 11, by + 10, dot))
     add('<path fill="%s" d="%s"/>' % (PAPER, path(rows, lw, lh, bx + 26, by + (bh - lh) // 2)))
 
     if d["badge"]:
