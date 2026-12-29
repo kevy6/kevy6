@@ -242,7 +242,7 @@ def render(d: dict) -> str:
         add(shield(30, cy + 8, "#7C5CFF", "#C9BCFF"))
         add('<path fill="%s" d="%s"/>' % (VIOLET_TEXT, path(rows, bw2, bh2, 30 + 10 + 8, cy + 7)))
 
-    meta = " · ".join(b for b in (d["tag"], d["pronouns"], "since " + d["since"]) if b)
+    meta = " · ".join(b for b in (d["pronouns"], "since " + d["since"]) if b)
     rows, mw, mh = ink(meta, REG, 13)
     add('<path fill="%s" d="%s"/>' % (QUIET, path(rows, mw, mh, CARD_W - 20 - mw, CARD_H - 16 - mh)))
 
