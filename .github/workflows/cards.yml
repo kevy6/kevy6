@@ -7,7 +7,6 @@ on:
   push:
     paths:
       - "scripts/discord_card.py"
-      - "scripts/github_card.py"
       - ".github/workflows/cards.yml"
 
 permissions:
@@ -30,22 +29,18 @@ jobs:
       - name: Install Pillow
         run: pip install --quiet "pillow>=10"
 
-      - name: Render cards
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          python scripts/discord_card.py
-          python scripts/github_card.py
+      - name: Render the card
+        run: python scripts/discord_card.py
 
-      - name: Commit when they changed
+      - name: Commit when it changed
         run: |
-          if git diff --quiet -- assets/discord-card.svg assets/github-card.svg; then
-            echo "cards unchanged"
+          if git diff --quiet -- assets/discord-card.svg; then
+            echo "card unchanged"
             exit 0
           fi
           # البوت لا يُحتسب في المساهمات، فلا يعيد الرقم نفسه إلى الالتزام مرة أخرى
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/discord-card.svg assets/github-card.svg
-          git commit -m "Refresh profile cards"
+          git add assets/discord-card.svg
+          git commit -m "Refresh the Discord card"
           git push
