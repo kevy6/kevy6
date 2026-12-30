@@ -37,7 +37,6 @@ PLATE = "https://cdn.discordapp.com/assets/collectibles/%s"
 EMOJI = "https://cdn.discordapp.com/emojis/%s.%s?size=32"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FONTS = os.path.join(ROOT, "fonts")
 OUT = os.path.join(ROOT, "assets", "discord-card.svg")
 
 CARD_W, CARD_H = 620, 246
@@ -51,6 +50,7 @@ LIGHT = "#E4E2E2"
 TEAL = "#38BDAE"
 PURPLE = "#BF91F3"
 MUTED = "#7A83A8"
+CHIP = "#242638"
 WHITE = "#FFFFFF"
 SANS = "'Segoe UI',Ubuntu,'Helvetica Neue',sans-serif"
 
@@ -283,7 +283,7 @@ def spotify_row(sp: dict, top: int) -> str:
     o = []
     art_x, art_y, art = 30, top + 14, 44
     o.append('<rect x="%d" y="%d" width="%d" height="%d" rx="4" fill="%s"/>'
-             % (art_x, art_y, art, art, CHIP if "CHIP" in globals() else "#242638"))
+             % (art_x, art_y, art, art, CHIP))
     if sp.get("art"):
         o.append('<image x="%d" y="%d" width="%d" height="%d" href="data:image/png;base64,%s"/>'
                  % (art_x, art_y, art, art, png_b64(sp["art"], art)))
