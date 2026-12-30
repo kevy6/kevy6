@@ -35,6 +35,9 @@ BADGE_ICON = "https://cdn.discordapp.com/badge-icons/8a88d63823d8a71cd5e390baa45
 DECOR = "https://cdn.discordapp.com/avatar-decoration-presets/%s.png?size=160"
 PLATE = "https://cdn.discordapp.com/assets/collectibles/%s"
 EMOJI = "https://cdn.discordapp.com/emojis/%s.%s?size=32"
+# Discord draws a plain unicode emoji with Twemoji, so the card does too
+TWEMOJI = ("https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.0.3/assets/72x72/%s.png",
+           "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/%s.png")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "assets", "discord-card.svg")
@@ -74,6 +77,35 @@ def fetch(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "discord-card"})
     with urllib.request.urlopen(req, timeout=20) as r:
         return r.read()
+
+
+def custom_status(live: dict):
+    """His custom status, when he has one set: the words and the emoji."""
+    for act in live.get("activities") or []:
+        if act.get("type") != 4:
+            continue
+        emoji = act.get("emoji") or {}
+        art = b""
+        if emoji.get("id"):
+            ext = "gif" if emoji.get("animated") else "png"
+            art = fetch_optional(EMOJI % (emoji["id"], ext))
+        words = act.get("state") or ""
+        glyph = "" if emoji.get("id") else (emoji.get("name") or "")
+        if glyph and not art:
+            for url in TWEMOJI:
+                art = fetch_optional(url % emoji_file(glyph))
+                if art:
+                    glyph = ""
+                    break
+        if words or glyph or art:
+            return {"text": words, "glyph": glyph, "emoji": art}
+        return None
+    return None
+
+
+def emoji_file(glyph: str) -> str:
+    """The Twemoji file name for a unicode emoji: its code points, no variation selector."""
+    return "-".join("%x" % ord(c) for c in glyph if ord(c) != 0xFE0F)
 
 
 def fetch_optional(url: str) -> bytes:
@@ -161,21 +193,7 @@ def load_data() -> dict:
             if plate:
                 break
 
-    # his custom status, when he has one set: its words and its emoji
-    custom = None
-    for act in live.get("activities") or []:
-        if act.get("type") != 4:
-            continue
-        emoji = act.get("emoji") or {}
-        art = b""
-        if emoji.get("id"):
-            ext = "gif" if emoji.get("animated") else "png"
-            art = fetch_optional(EMOJI % (emoji["id"], ext))
-        words = act.get("state") or ""
-        glyph = "" if emoji.get("id") else (emoji.get("name") or "")
-        if words or glyph or art:
-            custom = {"text": words, "glyph": glyph, "emoji": art}
-        break
+    custom = custom_status(live)
 
     # the live Spotify track, when one is playing
     sp = None
