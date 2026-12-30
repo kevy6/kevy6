@@ -24,6 +24,8 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
+from xml.sax.saxutils import escape as esc
+
 from PIL import Image, ImageDraw, ImageFont
 
 USER_ID = "725466717718970438"
@@ -32,12 +34,15 @@ PROFILE = "https://dcdn.dstn.to/profile/" + USER_ID
 BADGE_ICON = "https://cdn.discordapp.com/badge-icons/8a88d63823d8a71cd5e390baa45efa02.png"
 DECOR = "https://cdn.discordapp.com/avatar-decoration-presets/%s.png?size=160"
 PLATE = "https://cdn.discordapp.com/assets/collectibles/%s"
+EMOJI = "https://cdn.discordapp.com/emojis/%s.%s?size=32"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONTS = os.path.join(ROOT, "fonts")
 OUT = os.path.join(ROOT, "assets", "discord-card.svg")
 
 CARD_W, CARD_H = 620, 246
+SPOTIFY_H = 76
+CUSTOM_H = 26
 
 # tokyonight, the palette the stat cards above this one use
 GROUND = "#1A1B27"
@@ -156,6 +161,38 @@ def load_data() -> dict:
             if plate:
                 break
 
+    # his custom status, when he has one set: its words and its emoji
+    custom = None
+    for act in live.get("activities") or []:
+        if act.get("type") != 4:
+            continue
+        emoji = act.get("emoji") or {}
+        art = b""
+        if emoji.get("id"):
+            ext = "gif" if emoji.get("animated") else "png"
+            art = fetch_optional(EMOJI % (emoji["id"], ext))
+        words = act.get("state") or ""
+        glyph = "" if emoji.get("id") else (emoji.get("name") or "")
+        if words or glyph or art:
+            custom = {"text": words, "glyph": glyph, "emoji": art}
+        break
+
+    # the live Spotify track, when one is playing
+    sp = None
+    track = live.get("spotify")
+    if track:
+        art = b""
+        if track.get("album_art_url"):
+            art = fetch_optional(track["album_art_url"])
+        sp = {
+            "track": track.get("song"),
+            "artist": track.get("artist"),
+            "album": track.get("album"),
+            "art": art,
+            "start": track.get("timestamps", {}).get("start") or 0,
+            "end": track.get("timestamps", {}).get("end") or 0,
+        }
+
     return {
         "name": user.get("global_name") or user["username"],
         "handle": "@" + user["username"],
@@ -167,6 +204,8 @@ def load_data() -> dict:
         "icon": icon,
         "deco": filmstrip(deco, DECO_PX),
         "plate": filmstrip(plate, PLATE_PX),
+        "spotify": sp,
+        "custom": custom,
     }
 
 
@@ -216,6 +255,63 @@ def animated(frames, x, y, w, h) -> str:
     return "".join(out)
 
 
+def custom_row(cs: dict, baseline: int) -> str:
+    """His custom status, centred: the emoji if there is one, then the words."""
+    words = cs.get("text") or ""
+    width = text_width(words, 13) if words else 0
+    emoji = 16 if cs.get("emoji") else 0
+    glyph = cs.get("glyph") or ""
+    if glyph and not emoji:
+        width = text_width(glyph + " " + words, 13)
+    gap = 7 if (emoji or glyph) and words else 0
+    total = emoji + (width if not glyph or emoji else 0) + gap
+    x = (CARD_W - total) / 2.0
+    o = []
+    if emoji:
+        o.append('<image x="%.1f" y="%d" width="16" height="16" href="data:image/png;base64,%s"/>'
+                 % (x, baseline - 13, png_b64(cs["emoji"], 16)))
+        x += emoji + gap
+    text = (glyph + " " + words).strip() if glyph else words
+    if text:
+        o.append('<text x="%.1f" y="%d" font-family="%s" font-size="13" fill="%s" text-anchor="%s">%s</text>'
+                 % (x, baseline, SANS, "#AEB6CE", "start" if (emoji or glyph) else "middle", esc(text)))
+    return "".join(o)
+
+
+def spotify_row(sp: dict, top: int) -> str:
+    """The live track: art, title, artist, and a line that fills to the end."""
+    o = []
+    art_x, art_y, art = 30, top + 14, 44
+    o.append('<rect x="%d" y="%d" width="%d" height="%d" rx="4" fill="%s"/>'
+             % (art_x, art_y, art, art, CHIP if "CHIP" in globals() else "#242638"))
+    if sp.get("art"):
+        o.append('<image x="%d" y="%d" width="%d" height="%d" href="data:image/png;base64,%s"/>'
+                 % (art_x, art_y, art, art, png_b64(sp["art"], art)))
+    text_x = art_x + art + 14
+    o.append('<text x="%d" y="%d" font-family="%s" font-size="14" fill="%s">%s</text>'
+             % (text_x, top + 30, SANS, LIGHT, esc(sp.get("track") or "")))
+    o.append('<text x="%d" y="%d" font-family="%s" font-size="12" fill="%s">%s</text>'
+             % (text_x, top + 48, SANS, MUTED, esc(sp.get("artist") or "")))
+
+    bar_x, bar_w, bar_y, bar_h = text_x, CARD_W - 20 - text_x, top + 58, 3
+    o.append('<rect x="%d" y="%d" width="%d" height="%d" rx="1.5" fill="#2B2E45"/>'
+             % (bar_x, bar_y, bar_w, bar_h))
+    start, end = sp.get("start") or 0, sp.get("end") or 0
+    if end > start:
+        now = datetime.now(timezone.utc).timestamp() * 1000
+        played = min(1.0, max(0.0, (now - start) / float(end - start)))
+        left = max(0.0, (end - now) / 1000.0)
+        if left > 0.2:
+            o.append('<rect x="%d" y="%d" width="%.1f" height="%d" rx="1.5" fill="%s">'
+                     '<animate attributeName="width" from="%.1f" to="%d" dur="%.1fs" fill="freeze"/>'
+                     '</rect>'
+                     % (bar_x, bar_y, bar_w * played, bar_h, "#1DB954", bar_w * played, bar_w, left))
+        else:
+            o.append('<rect x="%d" y="%d" width="%d" height="%d" rx="1.5" fill="%s"/>'
+                     % (bar_x, bar_y, bar_w, bar_h, "#1DB954"))
+    return "".join(o)
+
+
 def render(d: dict) -> str:
     o = []
     add = o.append
@@ -226,14 +322,20 @@ def render(d: dict) -> str:
     meta = " · ".join(b for b in (d["pronouns"], "since " + d["since"]) if b)
     badge = d["badge"]
 
+    sp = d.get("spotify")
+    cs = d.get("custom")
+    shift = CUSTOM_H if cs else 0
+    card_h = CARD_H + shift + (SPOTIFY_H if sp else 0)
+
     add('<defs><clipPath id="avatar"><circle cx="310" cy="58" r="38"/></clipPath></defs>')
     add('<rect x="0.5" y="0.5" width="%d" height="%d" rx="8" fill="%s" stroke="%s"/>'
-        % (CARD_W - 1, CARD_H - 1, GROUND, EDGE))
+        % (CARD_W - 1, card_h - 1, GROUND, EDGE))
 
-    # avatar with its decoration behind it, sitting on the card's top edge
-    add(animated(d["deco"], 255, 3, 110, 110))
+    # avatar sitting on the card's top edge, with its decoration over it at the
+    # avatar's own size, the way Discord draws one
     add('<image x="272" y="20" width="76" height="76" clip-path="url(#avatar)" '
         'href="data:image/png;base64,%s"/>' % png_b64(d["avatar"], 76))
+    add(animated(d["deco"], 272, 20, 76, 76))
 
     # nameplate, sized to the name and sitting behind it
     plate_w = max(200, int(text_width(name, 22)) + 104)
@@ -251,24 +353,32 @@ def render(d: dict) -> str:
     add('<text x="310" y="186" font-family="%s" font-size="13" fill="%s" text-anchor="middle">%s</text>'
         % (SANS, TEAL, handle))
 
-    add('<circle cx="228" cy="208" r="3.5" fill="%s">'
+    if cs:
+        add(custom_row(cs, 206))
+
+    facts_y = 208 + shift
+    add('<circle cx="228" cy="%d" r="3.5" fill="%s">'
         '<animate attributeName="opacity" values="1;0.35;1" dur="2.8s" repeatCount="indefinite"/>'
-        '</circle>' % dot)
-    add('<text x="240" y="212" font-family="%s" font-size="13" fill="%s">%s</text>' % (SANS, MUTED, label))
+        '</circle>' % (facts_y, dot))
+    add('<text x="240" y="%d" font-family="%s" font-size="13" fill="%s">%s</text>'
+        % (facts_y + 4, SANS, MUTED, label))
 
     if badge and d["icon"]:
-        add('<image x="330" y="200" width="14" height="14" href="data:image/png;base64,%s"/>'
-            % png_b64(d["icon"], 14))
-        add('<text x="350" y="212" font-family="%s" font-size="13" fill="%s">%s</text>'
-            % (SANS, PURPLE, badge))
+        add('<image x="330" y="%d" width="14" height="14" href="data:image/png;base64,%s"/>'
+            % (facts_y - 8, png_b64(d["icon"], 14)))
+        add('<text x="350" y="%d" font-family="%s" font-size="13" fill="%s">%s</text>'
+            % (facts_y + 4, SANS, PURPLE, badge))
 
-    add('<text x="310" y="234" font-family="%s" font-size="12" fill="%s" text-anchor="middle">%s</text>'
-        % (SANS, MUTED, meta))
+    add('<text x="310" y="%d" font-family="%s" font-size="12" fill="%s" text-anchor="middle">%s</text>'
+        % (234 + shift, SANS, MUTED, meta))
+
+    if sp:
+        add(spotify_row(sp, CARD_H + shift))
 
     title = "%s on Discord, %s" % (name, label.lower())
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" '
             'role="img" aria-label="%s"><title>%s</title>%s</svg>\n'
-            % (CARD_W, CARD_H, CARD_W, CARD_H, title, title, "".join(o)))
+            % (CARD_W, card_h, CARD_W, card_h, title, title, "".join(o)))
 
 
 def main() -> int:
