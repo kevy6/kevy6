@@ -39,7 +39,3 @@
 <p align="center">
   <b>Discord</b> <code>kev6</code> &nbsp;|&nbsp; <b>GitHub</b> <a href="https://github.com/kevy6">@kevy6</a>
 </p>
-
-<p align="center">
-  <i>Sleepless nights, endless thoughts</i>
-</p>
